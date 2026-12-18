@@ -3,16 +3,16 @@
 !/.gitignore
 !/README.md
 !/LICENSE
-!/web
+!/docs
 
-/web/*
-!/web/index.html
-!/web/mech_data.js
-!/web/vendor
-!/web/i18n
+/docs/*
+!/docs/index.html
+!/docs/mech_data.js
+!/docs/vendor
+!/docs/i18n
 
-/web/vendor/*
-!/web/vendor/three-0.170.0.min.js
+/docs/vendor/*
+!/docs/vendor/three-0.170.0.min.js
 
-/web/i18n/*
-!/web/i18n/en.json
+/docs/i18n/*
+!/docs/i18n/en.json

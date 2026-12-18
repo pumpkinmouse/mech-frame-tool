@@ -4,11 +4,11 @@
 
 ## 使い方
 
-`web/index.html` をブラウザで開く。インストール不要。
-英語表示への切り替えは `web/i18n/en.json` を読み込むため、ローカルサーバー経由で開く。
+`docs/index.html` をブラウザで開く。インストール不要。
+英語表示への切り替えは `docs/i18n/en.json` を読み込むため、ローカルサーバー経由で開く。
 
 ```
-cd web
+cd docs
 python -m http.server 8000
 ```
 
