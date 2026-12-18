@@ -1,0 +1,18 @@
+﻿# 公開するのは必要最小限のファイルだけ。それ以外はすべて無視する。
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/web
+
+/web/*
+!/web/index.html
+!/web/mech_data.js
+!/web/vendor
+!/web/i18n
+
+/web/vendor/*
+!/web/vendor/three-0.170.0.min.js
+
+/web/i18n/*
+!/web/i18n/en.json
