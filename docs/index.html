@@ -2369,22 +2369,22 @@ function applyPose() {
     j.flexUpdate?.(q,t);
   }
   rig.root.updateMatrixWorld(true);
-  const dq = new THREE.Quaternion();
+  const rootInv = rig.root.quaternion.clone().invert();
+  const aim = (node, dir, to) => {
+    const q = rootInv.clone().multiply(node.getWorldQuaternion(new THREE.Quaternion()));
+    return new THREE.Quaternion().setFromUnitVectors(dir.clone().applyQuaternion(q), to).multiply(q);
+  };
   for (const act of rig.actuators) {
     const A = rig.root.worldToLocal(act.a.localToWorld(act.localA.clone()));
     const B = rig.root.worldToLocal(act.b.localToWorld(act.localB.clone()));
     const d = B.clone().sub(A), len = d.length();
     if (len > 1e-8) d.divideScalar(len);
     else d.copy(act.dir);
-    if (act.tube) {
-      // 親ボーンの回転を先に反映。胴が旋回しても、たわみを機体の外側に保つ。
-      const parentQ = rig.root.quaternion.clone().invert().multiply(act.a.getWorldQuaternion(new THREE.Quaternion()));
-      dq.setFromUnitVectors(act.dir.clone().applyQuaternion(parentQ), d).multiply(parentQ);
-    } else dq.setFromUnitVectors(act.dir, d);
+    // 付いているボーンの回転を先に反映してから、相手のピンへ向ける。胴が旋回すれば、シリンダーも軸まわりに一緒に回る。
     act.body.position.copy(A);
-    act.body.quaternion.copy(act.qBody).premultiply(dq);
+    act.body.quaternion.copy(act.qBody).premultiply(aim(act.a, act.dir, d));
     act.rod.position.copy(B);
-    act.rod.quaternion.copy(act.qRod).premultiply(dq);
+    act.rod.quaternion.copy(act.qRod).premultiply(aim(act.b, act.dir, d));
     const flex = act.spring ?? act.tube;
     if (flex) {
       flex.position.copy(A);
@@ -2397,9 +2397,8 @@ function applyPose() {
     const A = rig.root.worldToLocal(s.a.localToWorld(s.localA.clone()));
     const B = rig.root.worldToLocal(s.b.localToWorld(s.localB.clone()));
     const d = B.clone().sub(A), len = d.length();
-    dq.setFromUnitVectors(s.dir, d.divideScalar(len));
     s.mesh.position.copy(A).add(B).multiplyScalar(0.5);
-    s.mesh.quaternion.copy(s.q).premultiply(dq);
+    s.mesh.quaternion.copy(s.q).premultiply(aim(s.a, s.dir, d.divideScalar(len)));
     s.mesh.scale.z = len / s.rest;
   }
   if (faceMode) positionFaces();
@@ -6226,8 +6225,65 @@ function turnedLocal(node, turns) {
   return { position: node.position.clone().applyQuaternion(back), quaternion: back.multiply(node.quaternion).multiply(turns.get(node)) };
 }
 
+// 駆動部と、関節をつなぐ装甲。画面では根の直下に置いて毎回位置を計算しているので、出力の間だけ機体のボーンの子にする。ボーンは増やさない。
+// シリンダーは親側、ロッドは先側のボーンに付き、バネとチューブはシリンダーに付く。
+// Blender では部品の +Y が glTF の −Z になる。伸びる向きを Blender の +Y にそろえる (blender_group_glb.py の伸縮が使う)
+const LINK_TURN = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI);   // −Z を部品の長さ方向 (+Z) へ
+function linkBones(withPlates) {
+  const links = [], link = (o, parent, part = o) => links.push({ o, parent, part });
+  for (const act of rig.actuators) {
+    link(act.body, act.a);
+    link(act.rod, act.b);
+    if (act.spring ?? act.tube) { link(act.spring ?? act.tube, act.body); links.at(-1).full = act.rest; }
+  }
+  if (withPlates) for (const { mesh, a, b, rest } of rig.spans) if (!mesh.userData.cutter) {   // 装甲は手前の端を基準にし、奥の端には目印を付ける
+    const o = new THREE.Group(), pin = new THREE.Group(), tag = `span_${mesh.userData.plate}${mesh.userData.mirrored ? "_mirror" : ""}`;
+    o.name = `MF_${tag}`; pin.name = `MF_pinB_${tag}`;
+    link(o, a, mesh); links.at(-1).rest = links.at(-1).full = rest;
+    links.push({ o: pin, parent: b, part: pin, pinOf: links.at(-1) });
+  }
+  return links;
+}
+// 今の姿勢での、各部品の「付け先のボーンから見た」位置・回転・大きさ
+function linkLocals(links, turns) {
+  const inv = rig.root.matrixWorld.clone().invert(), at = new Map();
+  const bone = (node) => {
+    if (!at.has(node)) at.set(node, inv.clone().multiply(node.matrixWorld).multiply(new THREE.Matrix4().makeRotationFromQuaternion(turns.get(node))));
+    return at.get(node);
+  };
+  const end = ({ part, rest }, side) => V(0, 0, (side * rest * part.scale.z) / 2).applyQuaternion(part.quaternion).add(part.position);
+  for (const l of links) if (l.pinOf) at.set(l.o, new THREE.Matrix4().compose(end(l.pinOf, 1), new THREE.Quaternion().setFromRotationMatrix(bone(l.parent)), V(1, 1, 1)));
+  for (const { o, part, rest, pinOf } of links) if (!pinOf)
+    at.set(o, new THREE.Matrix4().compose(rest ? end({ part, rest }, -1) : part.position, part.quaternion.clone().multiply(LINK_TURN), part.scale));
+  return links.map(({ o, parent }) => {
+    const local = { position: V(), quaternion: new THREE.Quaternion(), scale: V() };
+    bone(parent).clone().invert().multiply(at.get(o)).decompose(local.position, local.quaternion, local.scale);
+    return local;
+  });
+}
+// 部品をボーンの子に付け替える。戻り値を呼ぶと、元の場所へ戻る
+function attachLinks(links, locals) {
+  const back = LINK_TURN.clone().invert(), saved = [];
+  const keep = (o) => saved.push([o, o.parent, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+  for (const { o, part, rest } of links) {
+    if (part !== o) { keep(part); o.add(part); part.position.set(0, 0, -rest / 2); part.quaternion.copy(back); part.scale.set(1, 1, 1); }
+    else for (const child of o.children) { keep(child); child.position.applyQuaternion(back); child.quaternion.premultiply(back); }
+  }
+  links.forEach(({ o, parent }, i) => {
+    keep(o);
+    parent.add(o);
+    o.position.copy(locals[i].position); o.quaternion.copy(locals[i].quaternion); o.scale.copy(locals[i].scale);
+  });
+  return () => {
+    for (const [o, parent, position, quaternion, scale] of saved.reverse()) {
+      if (parent) parent.add(o); else o.removeFromParent();
+      o.position.copy(position); o.quaternion.copy(quaternion); o.scale.copy(scale);
+    }
+  };
+}
+
 // 関節のノードをスキンの関節として登録する。これがあると Blender は空の目印ではなくアーマチュアにする
-function addArmature(turns) {
+function addArmature(turns, links) {
   const moved = [];
   const move = (o, position, quaternion) => {
     moved.push([o, o.position.clone(), o.quaternion.clone()]);
@@ -6240,7 +6296,9 @@ function addArmature(turns) {
     for (const o of node.children) if (!turns.has(o))   // 関節に付いた部品は、逆に回して元の位置に保つ
       move(o, o.position.clone().applyQuaternion(back), back.clone().multiply(o.quaternion));
   }
+  const linked = linkLocals(links, turns);
   for (const [node, local] of locals) move(node, local.position, local.quaternion);
+  const detach = attachLinks(links, linked);
   const geo = new THREE.BufferGeometry();   // スキンを持たせるための、面積のない三角形
   geo.setAttribute("position", new THREE.Float32BufferAttribute(new Array(9).fill(0), 3));
   geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Array(12).fill(0), 4));
@@ -6254,6 +6312,7 @@ function addArmature(turns) {
     skin.removeFromParent();
     geo.dispose();
     skin.material.dispose();
+    detach();
     for (const [o, position, quaternion] of moved) { o.position.copy(position); o.quaternion.copy(quaternion); }
   };
 }
@@ -6354,6 +6413,7 @@ async function exportRig(withArmor, withPlates, withFx) {
   };
   const turns = boneTurns();
   const flexible = flexAnimation();
+  const links = linkBones(withPlates), lastTurn = new Map();
   for (const [i,t] of frames.entries()) {
     pose = demoPose(t);
     applyPose();
@@ -6367,12 +6427,14 @@ async function exportRig(withArmor, withPlates, withFx) {
       const back = (turns.get(carriage.parent) ?? new THREE.Quaternion()).clone().invert();
       sample(carriage, "position", carriage.position.clone().applyQuaternion(back));
     }
-    for (const act of rig.actuators) {
-      const flex = act.spring ?? act.tube;
-      for (const o of [act.body, act.rod, flex]) if (o) { sample(o, "position"); sample(o, "quaternion"); }
-      if (flex) sample(flex, "scale");
-    }
-    if (withPlates) for (const { mesh } of rig.spans.filter((q) => !q.mesh.userData.cutter)) { sample(mesh, "position"); sample(mesh, "quaternion"); sample(mesh, "scale"); }
+    linkLocals(links, turns).forEach((local, n) => {
+      const { o } = links[n], last = lastTurn.get(o);
+      if (last && last.dot(local.quaternion) < 0) local.quaternion.set(-local.quaternion.x, -local.quaternion.y, -local.quaternion.z, -local.quaternion.w);   // 同じ向きを表す符号をそろえる
+      lastTurn.set(o, local.quaternion);
+      sample(o, "position", local.position);
+      sample(o, "quaternion", local.quaternion);
+      sample(o, "scale", local.scale);
+    });
   }
   const clip = new THREE.AnimationClip("Joint_Demo", 4, [...tracks].map(([key, values]) =>
     new (key.endsWith("quaternion") ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack)(key, frames, values)));
@@ -6396,11 +6458,12 @@ async function exportRig(withArmor, withPlates, withFx) {
     rig.armor.forEach((m) => (m.visible = true));
   } else hidden.forEach(([m]) => m.removeFromParent());
   rig.root.traverse((o) => { if (o.userData.base) o.material = frameSurface(o.userData.base,false,true); });
-  const removeArmature = addArmature(turns);
+  const removeArmature = addArmature(turns, links);
   const restoreNames = nameParts();
   // userData の内部参照は出力しない
   const saved = [];
   rig.root.traverse((o) => { saved.push([o, o.userData]); o.userData = {}; });
+  for (const { o, full } of links) if (full) o.userData = { mf_rest: +full.toFixed(6) };   // 伸び縮みの基準の長さ (Blender 用スクリプトが読む)
   try {
     flexible.install(clip,frames);
     return await new GLTFExporter().parseAsync(rig.root, { binary: true, animations: [clip], onlyVisible: false });

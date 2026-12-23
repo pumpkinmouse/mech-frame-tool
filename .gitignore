@@ -16,3 +16,21 @@
 
 /docs/i18n/*
 !/docs/i18n/en.json
+
+!/docs/weapon
+/docs/weapon/*
+!/docs/weapon/index.html
+!/docs/weapon/i18n.js
+!/docs/weapon/groove.js
+!/docs/weapon/look.js
+!/docs/weapon/tubing.js
+!/docs/weapon/coil.js
+!/docs/weapon/smoke.js
+!/docs/weapon/emitters.js
+!/docs/weapon/furniture.js
+!/docs/weapon/fx.js
+!/docs/weapon/fittings.js
+!/docs/weapon/fittings.webp
+!/docs/weapon/i18n
+/docs/weapon/i18n/*
+!/docs/weapon/i18n/en.json
