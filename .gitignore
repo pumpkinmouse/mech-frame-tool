@@ -34,3 +34,8 @@
 !/docs/weapon/i18n
 /docs/weapon/i18n/*
 !/docs/weapon/i18n/en.json
+
+# 動画は入れない
+*.mp4
+*.mov
+*.webm

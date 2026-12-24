@@ -1599,7 +1599,7 @@ function buildLoading(w, type) {
     for (let i = 0; i < 6; i++) {
       const a = Math.PI / 2 + (i / 6) * Math.PI * 2, c = [Math.cos(a) * 0.3, cy, zc + Math.sin(a) * 0.3];
       M(`薬室${i + 1}`, "PRISM", [0.24, 1.04, 0.24], c, { group: cyl.id, axis: "Y", sides: 10, hollow: 0.55, color: "#15181b" });
-      const d = 0.03 * i, outV = [Math.cos(a) * 0.5, 1.6, -1.4 + Math.sin(a) * 0.4];
+      const d = 0.015 * i, outV = [Math.cos(a) * 0.5, 1.6, -1.4 + Math.sin(a) * 0.4];
       const cg = G(`薬莢${i + 1}`, c, [K(0)], [K(0), K(0.55), K(0.8 + d, [0, 1.0, 0]), K(0.95 + d, outV, [120, 60, 300]), Hd(0.9505 + d, outV, [120, 60, 300]), Hd(1.05), K(1.1, [0, 1.0, 0]), K(1.35), K(1.7)], { parent: cyl.id });
       M(`薬莢${i + 1}`, "PRISM", [0.2, 0.62, 0.2], c, { group: cg.id, axis: "Y", sides: 10, color: "#c9ccd0", ...metal });
     }
@@ -4374,8 +4374,17 @@ const xformPoseAt = (t) => ({ recoil: 0, fire: () => 0, vent: 0, spin: () => 0, 
 const windupPoseAt = (t) => { const L = preLen() || animLen("pre"), u = clamp(t / L, 0, 1); return { preTime: t, bm: bmOn() ? { ...BM0(), lv: u, wind: u < 1 ? u : 0, ang: W.bm.pre === "SPINUP" ? bmIntegrate((x) => bmMax() * smooth(x / L), t) : 0, clock: t } : null, recoil: 0, fire: () => 0, vent: 0, spin: () => 0, keyTime: () => Infinity, reloadTime: null, manual: false }; };
 const winddownPoseAt = (t) => { const L = postLen() || animLen("post"), u = clamp(t / L, 0, 1); return { postTime: t, bm: bmOn() ? { ...BM0(), lv: 1 - u, fall: 1 - u, ang: bmSpinCap() && W.bm.post === "SPINDOWN" ? bmIntegrate((x) => bmMax() * smooth(1 - x / L), t) : 0, clock: t } : null, recoil: 0, fire: () => 0, vent: 0, spin: () => 0, keyTime: () => Infinity, reloadTime: null, manual: false }; };
 const chargePoseAt = (t) => ({ bm: bmChLen() > 0 ? { ...BM0(), ch: smooth(t / bmChLen()), ang: W.bm?.ch === "SPIN" ? bmIntegrate((x) => bmMax() * smooth(x / bmChLen()), t) : 0, clock: t } : null, recoil: 0, fire: () => 0, vent: 0, spin: () => 0, keyTime: () => Infinity, reloadTime: null, chargeTime: t, manual: false });
+// 場面ごとのキーの一覧 (書き出しで、キーの時刻そのものも採るため)
+const CLIP_KEYS = { Fire: ["keys", "keysL"], Reload: ["keysR"], Windup: ["keysP"], Winddown: ["keysE"], Transform: ["keysX"], Charge: ["keysC"] };
 function makeClip(name, duration, poseAt, slow = 1) {
-  const times = clipFrames(duration * slow), tracks = new Map();
+  // 30 コマごとの採取だけだと、消える・現れる瞬間 (0.0005 秒で切り替わるキー) が間のコマに埋もれ、
+  // 隠れているはずの部品が、縮みながら元の位置へ飛んで戻るように補間されてしまう。キーの時刻とその直前も採る。
+  const D = duration * slow, keyT = [];
+  for (const g of W.groups) for (const k of CLIP_KEYS[name] ?? []) for (const q of g[k] ?? []) {
+    const t = q.t * slow;
+    if (t > 0 && t < D) keyT.push(t, Math.max(0, t - 0.0005 * slow));
+  }
+  const times = [...clipFrames(D), ...keyT].sort((a, b) => a - b).filter((t, i, a) => i === 0 || t - a[i - 1] > 1e-5), tracks = new Map();
   const add = (node, prop, vec) => { const key = `${node.uuid}.${prop}`; if (!tracks.has(key)) tracks.set(key, []); tracks.get(key).push(...vec.toArray()); };
   const pivots = rig.units.filter(u => !exportingGlb || (u.mounted && W.exportLayers[u.p.layer])).flatMap(u => u.pivots);
   let lastTime = 0;
@@ -4459,6 +4468,7 @@ let capturing = false;   // 紹介動画などの書き出し中は、時間を�
 function frame() {
   const wall = performance.now() / 1000, dt = Math.min(0.1, wall - prev) * sim.speed; prev = wall;
   if (!capturing) frameStep(dt);
+  else if (!exportingGlb) look.render();   // 止めている間も同じ絵を描き続ける (画面の取り込みを待たせない)
   requestAnimationFrame(frame);
 }
 function frameStep(dt) {
@@ -4495,10 +4505,12 @@ let start = null;
 try { const s = localStorage.getItem(AUTOSAVE); if (s) start = JSON.parse(s); } catch { /* 無視 */ }
 try { load(start?.format === "mech-weapon" && start.parts?.length ? start : sampleWeapon("arc")); } catch (e) { console.warn(e); load(sampleWeapon("rifle")); }
 past.length = 0; syncHistory();
+// 初回は画面の配置が決まる前に視点を合わせてしまうことがあるので、1 コマ後に合わせ直す
+requestAnimationFrame(() => { resize(); setView(W.view.showcase ? "show" : "side"); });
 requestAnimationFrame(frame);
 window.weaponTool = { fittings, look, renderer, bodyGeometry, partGeometry, grooveInfo, get gd() { return gd; }, newPart, gizmo: tc, camera, syncGizmo, animLen, setPhaseLen, boneForPart, get scrub() { return scrub; },  reloadPoseAt, buildLoading, clearLoading, LOADINGS, get W() { return W; }, get rig() { return rig; }, sim, select, setView, exportGlb, load, sampleWeapon, restore, stepSim, simPose, applyPose, makeClip, firePoseAt, heatPoseAt, buildXform, clearXform, xformLen, chargeLen, XFORMS, CHARGES, bmOn, buildBm, clearBm, bmApply, BM_PHASES, BM_DEF, bmOffset, tweakSample, gatlingize, applyPreset, controls, PRESETS, MAGSHAPES, MAGPOS, syncBarrels, presetAnchor, loadChange, buildFx, fxTick, fxState, fxHeads, get fxRig() { return fxRig; }, shoot,
   // 書き出し: capture(true, 幅, 高さ) で画面の大きさを固定し、step(dt) で 1 コマ進めて描く
-  capture(on, w, h) { capturing = on; if (on) { const r = Math.min(devicePixelRatio, 1.5); look.size(w / r, h / r); camera.aspect = w / h; camera.updateProjectionMatrix(); } else { resize(); } return [renderer.domElement.width, renderer.domElement.height]; },
+  capture(on, w, h) { capturing = on; if (on && w) { const r = Math.min(devicePixelRatio, 1.5); look.size(w / r, h / r); camera.aspect = w / h; camera.updateProjectionMatrix(); } else if (!on) { resize(); } return [renderer.domElement.width, renderer.domElement.height]; },
   step: (dt) => frameStep(dt), get tab() { return tab; }, set tab(v) { tab = v; renderPanel(); updateSelection(); }, setMulti, get multi() { return multi; }, turnParts, get kitIndex() { return kitIndex; }, set kitIndex(v) { kitIndex = v; },
   get kitHandle() { return kitHandle; }, set kitHandle(v) { kitHandle = v; drawTubeEd(); syncGizmo(); }, remakeUnit, drawTubeEd, testHeat, root, relayout() { layout(); updateSelection(); } };
 </script>
