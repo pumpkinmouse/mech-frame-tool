@@ -1,6 +1,17 @@
 {
   "_readme": "Translation table for the English UI. 'exact': whole-string match (key = Japanese text as shown). 'patterns': whole-string match, {0} {1}... capture the variable parts and may be reused in the translation. 'words': substring replacement used only when nothing else matched (longest first). 'loose': like patterns but may match anywhere in a string. Edit and reload. Untranslated strings are listed by mechTool.i18nMissing() in the browser console.",
   "exact": {
+    "画面の配置": "Layout",
+    "自動": "Auto",
+    "3列": "3 columns",
+    "パネル右": "Panel right",
+    "パネル左": "Panel left",
+    "パネル下": "Panel below",
+    "画面の大きさと向きに合わせて自動で切り替えます": "Switches automatically to fit the screen size and orientation",
+    "3D とパネルの境目のつまみをドラッグすると、パネルの大きさを変えられます。ダブルクリックで元の大きさに戻ります。": "Drag the handle between the 3D view and the panel to resize the panel. Double-click it to restore the default size.",
+    "パネルの大きさを元に戻す": "Reset panel size",
+    "パネルの大きさ": "Panel size",
+    "ドラッグでパネルの大きさを変更 (ダブルクリックで元に戻す)": "Drag to resize the panel (double-click to reset)",
     "メカ設計室 | メカ内部構造ツール": "Mech Design Lab | Mech Frame Tool",
     "整備機 アステル | メカ設計室": "Aster Maintenance Mech | Mech Design Lab",
     "蛇腹と配線の作例 | メカ設計室": "Bellows & Cable Example | Mech Design Lab",

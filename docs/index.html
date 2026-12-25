@@ -10,11 +10,12 @@
 :root {
   color-scheme: dark; --panel: #181d23; --bar: #15191f; --line: #30373f; --control: #242b33; --text: #e4eaef;
   --muted: #98a6b6; --a: #55e0d5; --accent: #69e6dc; --sel: #16383c; --mono: "Cascadia Mono", Consolas, monospace;
-  --left: clamp(220px,17.4vw,284px); --right: clamp(326px,23.5vw,394px);
+  --left: clamp(220px,17.4vw,284px); --right: clamp(326px,23.5vw,394px); --hdr:54px; --ftr:27px;
 }
 html, body { margin: 0; height: 100%; overflow: hidden; }
+body { height:100dvh; }
 body {
-  display:grid; grid-template-columns: var(--left) minmax(0,1fr) var(--right); grid-template-rows:54px 1fr 27px;
+  display:grid; grid-template-columns: var(--left) minmax(0,1fr) var(--right); grid-template-rows:var(--hdr) minmax(0,1fr) var(--ftr);
   grid-template-areas:"header header header" "tree work side" "footer footer footer";
   background: var(--bar); color:var(--text); font: 12px/1.52 "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
 }
@@ -176,7 +177,7 @@ input[type=range]:hover::-webkit-slider-thumb { background:#fff; box-shadow:0 0 
 #reset { margin:15px; color:#f3b8b2; }
 #faceBox { background:#24252a; border-left:2px solid #ecae61; }
 #faceBox h2 { color:#ffc476; }
-footer { grid-area:footer; gap:20px; padding:0 15px; border-top:1px solid var(--line); color:#9faebc; font-size:11px; background:#11151a; }
+footer { grid-area:footer; min-height:0; overflow:hidden; gap:20px; padding:0 15px; border-top:1px solid var(--line); color:#9faebc; font-size:11px; background:#11151a; }
 #machine { gap:7px; width:calc(var(--left) - 20px); min-width:0; }
 #machine b { font:11px var(--mono); }
 #machine .ico { width:14px; color:var(--a); }
@@ -184,8 +185,6 @@ footer { grid-area:footer; gap:20px; padding:0 15px; border-top:1px solid var(--
 #saveState { margin-left:auto; }
 #saveState:before { display:inline-block; content:""; width:6px; height:6px; border-radius:50%; background:var(--a); margin-right:6px; vertical-align:2px; }
 #warnings { min-height:20px; color:#f9b970; padding:0 5px; }
-body.wide { grid-template-columns:0 minmax(0,1fr) 0; }
-body.wide :is(aside,#tree,#showTree) { display:none; }
 @media (max-width:1260px) {
   #toolbar { gap:3px; padding:0 8px; }
   #toolbar button:not(.icon) { padding:3px 5px; gap:4px; }
@@ -194,7 +193,7 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
 @media (max-width:1120px) {
   body { grid-template-columns:0 minmax(0,1fr) var(--right); }
   #showTree { display:flex; }
-  #tree { display:none; position:fixed; inset:54px auto 27px 0; width:248px; z-index:4; box-shadow:10px 0 40px #0006; }
+  #tree { display:none; position:fixed; inset:var(--hdr) auto var(--ftr) 0; width:248px; z-index:4; box-shadow:10px 0 40px #0006; }
   body.treeOpen #tree { display:flex; }
   h1 { width:185px; }
   #files button, .file { padding:4px 8px; }
@@ -207,20 +206,20 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
   footer { gap:10px; }
 }
 @media (max-width:760px) {
-  body { grid-template-columns:1fr; grid-template-rows:46px minmax(0,54fr) minmax(0,46fr); grid-template-areas:"header" "work" "side"; }
-  body.wide { grid-template-columns:1fr; grid-template-rows:46px 1fr 0; }
+  body { --hdr:46px; --ftr:0px; grid-template-columns:minmax(0,1fr); grid-template-rows:var(--hdr) minmax(0,1fr) min(var(--sideH,46%), calc(100dvh - var(--hdr) - 170px)); grid-template-areas:"header" "work" "side"; }
   #work { grid-template-rows:38px minmax(0,1fr) 39px; }
   header { padding:0 7px; }
   h1 { font-size:0; width:33px; }
   h1 svg { width:27px; }
   .history { padding:0 4px; }
   .history button.icon { width:25px; }
-  .filename { flex:1; }
+  .filename { flex:1 1 0; min-width:0; }
+  .filename input[type=text] { min-width:0; }
   .filename .ico, footer { display:none; }
   #files { gap:4px; padding-left:5px; }
   #files button, .file { padding:4px 6px; }
   #files #glb span { display:none; }
-  #tree { inset:46px auto 0 0; }
+  #tree { inset:var(--hdr) auto 0 0; }
   #views { top:6px; left:7px; }
   #views button { font-size:11px; padding:2px 5px; }
   #viewTools { top:6px; right:7px; }
@@ -287,6 +286,67 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
   #toolbar #plateView { max-width:clamp(76px,calc(100vw - 245px),110px); }
 }
 
+/* ------------------------------------------------------------ 画面の配置 */
+/* スマホの横向き: 3D を大きく、パネルは右に細く */
+@media (orientation:landscape) and (max-height:520px) {
+  body { --hdr:40px; --ftr:0px; --right:min(320px,44vw); grid-template-columns:0 minmax(0,1fr) min(var(--right), calc(100vw - 200px)); grid-template-rows:var(--hdr) minmax(0,1fr) 0; grid-template-areas:"header header header" "tree work side" "footer footer footer"; }
+  footer { display:none; }
+  header { padding:0 8px; }
+  h1 { font-size:0; width:33px; }
+  h1 svg { width:26px; }
+  .filename { flex:1 1 0; min-width:0; height:30px; }
+  .filename .ico { display:none; }
+  #work { grid-template-rows:34px minmax(0,1fr) 38px; }
+  #tree { inset:var(--hdr) auto 0 0; }
+  aside { border-top:0; }
+  .tabs { height:38px; }
+  .tabs button { font-size:11px; padding:0 4px; }
+  #target { height:36px; }
+  #views { top:5px; left:6px; }
+  #views button { font-size:11px; padding:2px 5px; min-height:22px; }
+  #viewTools { top:5px; right:6px; }
+  #viewTools button.icon { width:28px; height:28px; }
+  #axis { width:48px; height:48px; left:4px; bottom:2px; }
+}
+/* 選んだ配置 (自動のときは、上の画面幅ごとの配置) */
+body:is(.lay-three,.lay-right,.lay-left) { grid-template-rows:var(--hdr) minmax(0,1fr) var(--ftr); }
+body.lay-three { grid-template-columns:var(--left) minmax(0,1fr) min(var(--right), calc(100vw - 200px)); grid-template-areas:"header header header" "tree work side" "footer footer footer"; }
+body.lay-right { grid-template-columns:0 minmax(0,1fr) min(var(--right), calc(100vw - 200px)); grid-template-areas:"header header header" "tree work side" "footer footer footer"; }
+body.lay-left { grid-template-columns:min(var(--right), calc(100vw - 200px)) minmax(0,1fr) 0; grid-template-areas:"header header header" "side work tree" "footer footer footer"; }
+body.lay-left aside { border-left:0; border-right:1px solid var(--line); }
+body.lay-bottom { grid-template-columns:minmax(0,1fr); grid-template-rows:var(--hdr) minmax(0,1fr) min(var(--sideH,46%), calc(100dvh - var(--hdr) - var(--ftr) - 170px)) var(--ftr); grid-template-areas:"header" "work" "side" "footer"; }
+body.lay-bottom aside { border-left:0; border-top:1px solid var(--line); }
+body:is(.lay-right,.lay-left,.lay-bottom) #showTree { display:flex; }
+body:is(.lay-right,.lay-left,.lay-bottom) #tree { display:none; position:fixed; inset:var(--hdr) auto var(--ftr) 0; width:248px; z-index:4; box-shadow:10px 0 40px #0006; }
+body:is(.lay-right,.lay-left,.lay-bottom).treeOpen #tree { display:flex; }
+body.lay-three #tree { display:flex; position:static; width:auto; box-shadow:none; }
+body.lay-three #showTree { display:none; }
+/* 作業領域を広げたとき (どの配置でも 3D だけ) */
+body.wide.wide { grid-template-columns:minmax(0,1fr); grid-template-rows:var(--hdr) minmax(0,1fr) var(--ftr); grid-template-areas:"header" "work" "footer"; }
+body.wide :is(aside,#tree,#showTree) { display:none!important; }
+/* パネルの境目のつまみ */
+aside { position:relative; }
+#panelGrip { position:absolute; z-index:6; top:0; bottom:0; left:-6px; width:12px; cursor:col-resize; touch-action:none; }
+#panelGrip::after { content:""; position:absolute; top:50%; left:4px; width:4px; height:44px; margin-top:-22px; border-radius:2px; background:#5d6b79; opacity:0; transition:opacity .15s; }
+#panelGrip:hover::after, #panelGrip.drag::after, #panelGrip:focus-visible::after { opacity:1; background:var(--a); }
+body.lay-left #panelGrip { left:auto; right:-6px; }
+#panelGrip:focus-visible { outline:none; }
+@media (hover:none) { #panelGrip { left:-9px; width:18px; } #panelGrip::after { left:7px; opacity:.8; } body.lay-left #panelGrip { right:-9px; } }
+/* 縦に並べたときは、パネルの上にのせる横長のつまみ */
+#panelGrip.row, body.lay-left #panelGrip.row { left:0; right:0; top:-8px; bottom:auto; width:auto; height:16px; cursor:row-resize; }
+#panelGrip.row::after { top:6px; left:50%; width:44px; height:4px; margin:0 0 0 -22px; opacity:.85; }
+/* 配置メニュー */
+#layoutMenu { width:min(270px,calc(100vw - 16px)); }
+.layoutChoices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.layoutChoices button { flex-direction:column; gap:4px; padding:7px 4px 6px; font-size:11.5px; }
+.layoutChoices button[aria-pressed=true] { color:var(--accent); border-color:var(--a); background:var(--sel); }
+.layoutChoices svg { width:42px; height:28px; fill:none; stroke:currentColor; stroke-width:1.4; }
+.layoutChoices svg .p { fill:currentColor; fill-opacity:.35; stroke:none; }
+#layoutReset { width:100%; margin-top:10px; }
+#layoutMenu .note { margin-top:9px; }
+[popover] { max-width:calc(100vw - 16px); max-height:calc(100dvh - var(--hdr) - 12px); overflow:auto; box-sizing:border-box; }
+@media (max-width:760px), (max-height:520px) { [popover] { inset:calc(var(--hdr) + 4px) 8px auto auto; } }
+
 </style>
 </head>
 <body>
@@ -309,6 +369,7 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
 <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8V3h5M3 16v5h5M16 21h5v-5M16 3h5v5M3 12h.2M12 3h.2M21 12h.2M12 21h.2"/></symbol>
 <symbol id="i-face" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M6 9v7l4 2.2V11"/></symbol>
 <symbol id="i-toon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-9v18m0-14 3-3m-3 8 6-6m-6 11 8-8m-6 11 6-6"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M14 12h7"/></symbol>
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
 <symbol id="i-sidebar" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16"/></symbol>
 <symbol id="i-focus" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"/></symbol>
@@ -384,6 +445,19 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
       <button class="icon" id="focus" title="選択部品に寄る／全体を表示 (C)" aria-label="選択部品に寄る"><svg class="ico" aria-hidden="true"><use href="#i-focus"/></svg></button>
       <button class="icon" id="grid" aria-pressed="true" title="床のグリッド" aria-label="グリッド"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></button>
       <button class="icon" id="lightButton" popovertarget="lighting" title="スタジオ照明" aria-label="照明設定"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <button class="icon" id="layoutButton" popovertarget="layoutMenu" title="画面の配置" aria-label="画面の配置"><svg class="ico" aria-hidden="true"><use href="#i-layout"/></svg></button>
+    </div>
+    <div id="layoutMenu" popover>
+      <h2>画面の配置</h2>
+      <div class="layoutChoices">
+        <button data-layout="auto" title="画面の大きさと向きに合わせて自動で切り替えます"><svg viewBox="0 0 42 28" aria-hidden="true"><rect x="1" y="1" width="40" height="26" rx="2"/><path d="M15 9l-4 5 4 5m12-10 4 5-4 5"/></svg>自動</button>
+        <button data-layout="three"><svg viewBox="0 0 42 28" aria-hidden="true"><rect x="1" y="1" width="40" height="26" rx="2"/><rect class="p" x="2" y="2" width="9" height="24"/><rect class="p" x="30" y="2" width="10" height="24"/></svg>3列</button>
+        <button data-layout="right"><svg viewBox="0 0 42 28" aria-hidden="true"><rect x="1" y="1" width="40" height="26" rx="2"/><rect class="p" x="27" y="2" width="13" height="24"/></svg>パネル右</button>
+        <button data-layout="left"><svg viewBox="0 0 42 28" aria-hidden="true"><rect x="1" y="1" width="40" height="26" rx="2"/><rect class="p" x="2" y="2" width="13" height="24"/></svg>パネル左</button>
+        <button data-layout="bottom"><svg viewBox="0 0 42 28" aria-hidden="true"><rect x="1" y="1" width="40" height="26" rx="2"/><rect class="p" x="2" y="16" width="38" height="10"/></svg>パネル下</button>
+      </div>
+      <p class="note">3D とパネルの境目のつまみをドラッグすると、パネルの大きさを変えられます。ダブルクリックで元の大きさに戻ります。</p>
+      <button id="layoutReset">パネルの大きさを元に戻す</button>
     </div>
     <div id="lighting" popover>
       <h2>スタジオ照明</h2>
@@ -402,6 +476,7 @@ body.wide :is(aside,#tree,#showTree) { display:none; }
   </div>
 </div>
 <aside>
+  <div id="panelGrip" role="separator" tabindex="0" aria-label="パネルの大きさ" title="ドラッグでパネルの大きさを変更 (ダブルクリックで元に戻す)"></div>
   <div class="tabs">
     <button data-tab="tabFrame" class="on"><svg class="ico" aria-hidden="true"><use href="#i-joint"/></svg> 内部構造</button>
     <button data-tab="tabArmor"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg> 装甲</button>
@@ -6657,6 +6732,50 @@ new ResizeObserver(() => {
   camera.updateProjectionMatrix();
   if (rig && !exporting && lastView != null) setView(lastView);
 }).observe(main);
+
+// ------------------------------------------------------------ 画面の配置 (プリセットと、パネルの大きさ)
+const LAYOUT_KEY = "mech_frame_layout";
+const layoutPref = (() => { try { return { mode: "auto", ...JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}") }; } catch { return { mode: "auto" }; } })();
+const LAYOUTS = ["three", "right", "left", "bottom"];
+const grip = $("panelGrip"), aside = document.querySelector("aside");
+function saveLayout() { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layoutPref)); } catch { /* 保存できなくても動かす */ } }
+// パネルが 3D の下にあるか (縦に並んでいるか) は、実際の位置で決める
+const stacked = () => { const a = aside.getBoundingClientRect(), m = main.getBoundingClientRect(); return a.width > 0 && a.top >= m.bottom - 2; };
+function syncGrip() { grip.classList.toggle("row", stacked()); grip.setAttribute("aria-orientation", stacked() ? "horizontal" : "vertical"); }
+function applyLayout() {
+  const b = document.body;
+  for (const k of LAYOUTS) b.classList.toggle(`lay-${k}`, layoutPref.mode === k);
+  if (layoutPref.right) b.style.setProperty("--right", `${layoutPref.right}px`); else b.style.removeProperty("--right");
+  if (layoutPref.sideH) b.style.setProperty("--sideH", `${layoutPref.sideH}px`); else b.style.removeProperty("--sideH");
+  document.querySelectorAll("[data-layout]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.layout === layoutPref.mode)));
+  requestAnimationFrame(syncGrip);
+}
+document.querySelectorAll("[data-layout]").forEach((x) => (x.onclick = () => { layoutPref.mode = x.dataset.layout; saveLayout(); applyLayout(); }));
+const resetPanelSize = () => { delete layoutPref.right; delete layoutPref.sideH; saveLayout(); applyLayout(); };
+$("layoutReset").onclick = resetPanelSize;
+grip.ondblclick = resetPanelSize;
+function setPanelSize(px) {
+  const a = aside.getBoundingClientRect();
+  if (grip.classList.contains("row")) layoutPref.sideH = Math.round(Math.max(90, Math.min(a.bottom - document.querySelector("header").getBoundingClientRect().bottom - 150, px)));
+  else layoutPref.right = Math.round(Math.max(200, Math.min(innerWidth - 200, px)));
+  applyLayout();
+}
+grip.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add("drag");
+  const a = aside.getBoundingClientRect(), row = grip.classList.contains("row"), left = a.left < main.getBoundingClientRect().left;
+  const move = (ev) => setPanelSize(row ? a.bottom - ev.clientY : left ? ev.clientX - a.left : a.right - ev.clientX);
+  const up = () => { grip.classList.remove("drag"); grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); saveLayout(); };
+  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+};
+grip.onkeydown = (e) => {
+  const row = grip.classList.contains("row"), a = aside.getBoundingClientRect(), left = a.left < main.getBoundingClientRect().left;
+  const grow = { ArrowUp: row ? 1 : 0, ArrowDown: row ? -1 : 0, ArrowLeft: row ? 0 : left ? -1 : 1, ArrowRight: row ? 0 : left ? 1 : -1 }[e.key];
+  if (!grow) return;
+  e.preventDefault(); setPanelSize((row ? a.height : a.width) + grow * 24); saveLayout();
+};
+addEventListener("resize", () => requestAnimationFrame(syncGrip));
+applyLayout();
 
 // ------------------------------------------------------------ トゥーン表示
 // 描く瞬間だけ材質を差し替えるので、装甲の編集・強調表示・GLB出力には影響しない
